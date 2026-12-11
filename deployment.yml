@@ -1,0 +1,40 @@
+name : Prepare deployment artefacts
+# Both workflows must be present on the repository ’s default branch .
+on :
+workflow_run :
+workflows : [" Automated Release "]
+types : [ completed ]
+permissions :
+contents : read
+jobs :
+build - deployment - artefacts :
+if : >-
+github . event . workflow_run . conclusion == ’ success ’ &&
+github . event . workflow_run . event == ’push ’
+strategy :
+fail - fast : false
+matrix :
+include :
+- { os : ubuntu -24.04 , target : Linux }
+- { os : windows - latest , target : Windows }
+runs - on : $ {{ matrix . os }}
+defaults :
+run :
+shell : bash
+steps :
+- name : Check out the released commit
+uses : actions / checkout@v6
+with :
+ref : $ {{ github . event . workflow_run . head_sha }}
+persist - credentials : false
+- name : Validate the release version
+env :
+RELEASE_VERSION : $ {{ github . event . workflow_run . head_branch }}
+run : |
+if [[ ! " $RELEASE_VERSION " =~ ^v \.[0 -9]+\.[0 -9]+\.[0 -9]+ $ ]]; then
+echo " Expected a version such as v .1.0.0; got : $RELEASE_VERSION "
+exit 1
+fi
+REPO_ID =" $( printf ’%s ’ "$ { GITHUB_REPOSITORY , ,}" | sha256sum | cut -c1 -12)"
+echo " VERSION = $RELEASE_VERSION " >> " $GITHUB_ENV "
+echo " IMAGE = localhost / sccm4910 - $REPO_ID : $RELEASE_VERSION " >> " $GITHUB_ENV "
